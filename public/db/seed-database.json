@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "description": "Образец лёгкой JSON-базы данных для тренажёра ментальной арифметики. Можно импортировать во вкладке «Статистика».",
+  "activeStudentId": "stu-amir",
+  "students": [
+    {
+      "id": "stu-amir",
+      "name": "Амир Касымов",
+      "group": "Младшая группа · Уровень 2",
+      "age": 8,
+      "targetSpeedSec": 0.7,
+      "createdAt": "2026-10-24T10:00:00.000Z"
+    },
+    {
+      "id": "stu-sofia",
+      "name": "София Ткаченко",
+      "group": "Олимпиадная группа · Уровень 4",
+      "age": 10,
+      "targetSpeedSec": 0.3,
+      "createdAt": "2026-10-07T11:00:00.000Z"
+    }
+  ],
+  "sessions": [
+    {
+      "id": "ses-demo-1",
+      "studentId": "stu-amir",
+      "timestamp": "2026-12-07T14:00:00.000Z",
+      "mode": "formula5",
+      "displayMode": "digits",
+      "digits": 1,
+      "speed": 0.8,
+      "rows": 6,
+      "expressionLabel": "2 + 3 + 4 − 5 + 2 − 1",
+      "sequence": [2, 3, 4, -5, 2, -1],
+      "correctAnswer": 5,
+      "userAnswer": 5,
+      "isCorrect": true,
+      "responseTimeMs": 2100
+    }
+  ]
+}
