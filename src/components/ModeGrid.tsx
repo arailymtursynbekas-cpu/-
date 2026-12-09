@@ -1,6 +1,6 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
-import { Student, TrainingMode } from '../types/trainer';
+import { ArrowRight, FileSpreadsheet, Trophy } from 'lucide-react';
+import { POINTS_PER_TROPHY, Student, TrainingMode } from '../types/trainer';
 import { TRAINING_MODES } from '../utils/mathEngine';
 
 interface ModeGridProps {
@@ -9,6 +9,7 @@ interface ModeGridProps {
   studentSessionCount: number;
   studentAccuracy: number | null;
   onOpenStats: () => void;
+  onOpenWorksheet: () => void;
 }
 
 export const ModeGrid: React.FC<ModeGridProps> = ({
@@ -17,7 +18,12 @@ export const ModeGrid: React.FC<ModeGridProps> = ({
   studentSessionCount,
   studentAccuracy,
   onOpenStats,
+  onOpenWorksheet,
 }) => {
+  const points = activeStudent?.points ?? 0;
+  const trophies = activeStudent?.trophies ?? 0;
+  const progressPoints = points % POINTS_PER_TROPHY;
+
   return (
     <section className="mx-auto max-w-5xl px-4 sm:px-6 py-8 sm:py-12">
       {/* Intro & Active Student Strip */}
@@ -27,17 +33,32 @@ export const ModeGrid: React.FC<ModeGridProps> = ({
             Выберите режим тренировки на абакусе
           </h1>
           <p className="mt-1.5 text-sm sm:text-base text-stone-600 max-w-2xl">
-            Отрабатывайте скорость устного и абакусного счёта с гибкой настройкой разрядности,
-            интервала показа и флеш-карт соробана.
+            Верный ответ: +1 балл, ошибка: −2 балла · 100 баллов = 1 кубок.
           </p>
         </div>
 
         {activeStudent && (
           <div className="flex flex-col sm:items-end text-sm shrink-0">
-            <div className="font-medium text-stone-900">
-              {activeStudent.name}
+            <div className="flex items-center gap-3">
+              <span className="font-medium text-stone-900">{activeStudent.name}</span>
+              <span className="inline-flex items-center gap-1 font-mono text-xs font-bold text-amber-800 tabular-nums">
+                <Trophy className="w-3.5 h-3.5 text-amber-600" />
+                {trophies} {trophies === 1 ? 'кубок' : trophies >= 2 && trophies <= 4 ? 'кубка' : 'кубков'}
+              </span>
             </div>
-            <div className="mt-0.5 flex items-center gap-2 text-xs text-stone-500 tabular-nums">
+            <div className="mt-1 w-full sm:w-56">
+              <div className="flex items-center justify-between text-[11px] font-mono text-stone-500 tabular-nums mb-1">
+                <span>Баллы: {points}</span>
+                <span>{progressPoints} / {POINTS_PER_TROPHY} до кубка</span>
+              </div>
+              <div className="h-1.5 w-full rounded-full bg-stone-200 overflow-hidden">
+                <div
+                  className="h-full rounded-full bg-amber-500 transition-all duration-300"
+                  style={{ width: `${progressPoints}%` }}
+                />
+              </div>
+            </div>
+            <div className="mt-1.5 flex items-center gap-2 text-xs text-stone-500 tabular-nums">
               <span>Занятий: {studentSessionCount}</span>
               <span aria-hidden="true">·</span>
               <span>
@@ -160,6 +181,32 @@ export const ModeGrid: React.FC<ModeGridProps> = ({
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Written Worksheets Callout */}
+      <div className="mt-8 rounded-xl border border-stone-200 bg-white p-5 sm:p-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+        <div className="flex items-start gap-3.5">
+          <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center shrink-0">
+            <FileSpreadsheet className="w-5 h-5 text-amber-700" />
+          </div>
+          <div>
+            <h3 className="font-display text-base font-bold text-stone-900">
+              Письменный формат заданий · Бланк
+            </h3>
+            <p className="mt-0.5 text-xs sm:text-sm text-stone-600">
+              Сформируйте бланк с пронумерованными примерами в столбик, решайте задания прямо на
+              сайте или скачайте PDF с заданиями и ответами для преподавателя.
+            </p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={onOpenWorksheet}
+          className="inline-flex items-center gap-2 rounded-lg bg-[#F7B940] hover:bg-[#F3AA22] px-5 py-2.5 font-display text-sm font-bold text-stone-900 transition-colors cursor-pointer shrink-0 whitespace-nowrap"
+        >
+          <span>Бланк</span>
+          <ArrowRight className="w-4 h-4" />
+        </button>
       </div>
     </section>
   );

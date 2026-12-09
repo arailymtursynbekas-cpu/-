@@ -19,6 +19,8 @@ export type DisplayMode = 'digits' | 'abacus' | 'mixed';
 
 export type DigitCount = 1 | 2 | 3 | 4;
 
+export type AssignmentFormat = 'trainer' | 'worksheet';
+
 export interface TrainingConfig {
   mode: TrainingMode;
   digits: DigitCount;
@@ -39,12 +41,29 @@ export interface GeneratedProblem {
   correctAnswer: number;
 }
 
-export interface Student {
+export const POINTS_PER_TROPHY = 100;
+
+export interface Teacher {
   id: string;
   name: string;
+  login: string;
+  passwordSalt: string;
+  passwordHash: string;
+  createdAt: string;
+}
+
+export interface Student {
+  id: string;
+  teacherId: string;
+  name: string;
+  login: string;
+  passwordSalt: string;
+  passwordHash: string;
   group: string;
   age?: number;
   targetSpeedSec: number;
+  points: number;
+  trophies: number;
   createdAt: string;
 }
 
@@ -65,10 +84,70 @@ export interface SessionRecord {
   responseTimeMs: number;
 }
 
+export interface HomeworkAssignment {
+  id: string;
+  teacherId: string;
+  studentId: string;
+  title: string;
+  mode: TrainingMode;
+  digits: DigitCount;
+  rows: number;
+  speed: number;
+  displayMode: DisplayMode;
+  exampleCount: number;
+  format: AssignmentFormat;
+  dueDate: string; // YYYY-MM-DD
+  createdAt: string;
+  status: 'pending' | 'completed';
+  completedAt?: string;
+  latestAttemptId?: string;
+}
+
+export interface SolvedExampleDetail {
+  index: number;
+  expressionLabel: string;
+  sequence: number[];
+  kind: 'sequence' | 'operation';
+  operator?: '×' | '÷';
+  userAnswer: number | null;
+  correctAnswer: number;
+  isCorrect: boolean;
+}
+
+export interface HomeworkAttempt {
+  id: string;
+  assignmentId: string;
+  teacherId: string;
+  studentId: string;
+  format: AssignmentFormat;
+  mode: TrainingMode;
+  digits: DigitCount;
+  rows: number;
+  speed: number;
+  exampleCount: number;
+  completedAt: string;
+  durationSec: number;
+  totalCount: number;
+  correctCount: number;
+  wrongCount: number;
+  skippedCount: number;
+  accuracyPct: number;
+  finalScore: number;
+  examples: SolvedExampleDetail[];
+}
+
+export type AuthSession =
+  | { role: 'teacher'; teacherId: string }
+  | { role: 'student'; studentId: string; teacherId: string; teacherName?: string }
+  | null;
+
 export interface TrainerDatabase {
   version: number;
   updatedAt: string;
   activeStudentId: string;
+  teachers: Teacher[];
   students: Student[];
   sessions: SessionRecord[];
+  assignments: HomeworkAssignment[];
+  attempts: HomeworkAttempt[];
 }

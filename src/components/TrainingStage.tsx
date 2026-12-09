@@ -1,26 +1,55 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  Copy,
   Delete,
+  ExternalLink,
+  Music,
   RotateCcw,
   SlidersHorizontal,
   Star,
+  Trophy,
   XCircle,
 } from 'lucide-react';
-import { GeneratedProblem, SessionRecord, TrainingConfig } from '../types/trainer';
+import {
+  GeneratedProblem,
+  POINTS_PER_TROPHY,
+  SessionRecord,
+  Student,
+  TrainingConfig,
+} from '../types/trainer';
 import { generateProblem, getModeMeta } from '../utils/mathEngine';
-import { playResultSound, playTickSound, speakNumberRu, stopSpeech } from '../utils/sound';
+import {
+  playResultSound,
+  playTickSound,
+  playTrophyFanfare,
+  speakNumberRu,
+  stopSpeech,
+} from '../utils/sound';
+import {
+  TrophyAwardPayload,
+  buildAwardPayloadFromHistory,
+  buildAwardShareUrl,
+  copyTextToClipboard,
+} from '../utils/awardShare';
+import { TROPHY_PHOTO_PATH } from './TrophyCertificateView';
 import { SorobanAbacus } from './SorobanAbacus';
 
 interface TrainingStageProps {
   config: TrainingConfig;
+  student: Student | undefined;
+  studentSessions: SessionRecord[];
   studentName: string;
+  studentPoints: number;
+  studentTrophies: number;
   onBackToModes: () => void;
   onBackToSettings: () => void;
   onRecordSession: (record: Omit<SessionRecord, 'id' | 'timestamp'>) => void;
+  onOpenCertificate: (award: TrophyAwardPayload) => void;
   studentId: string;
 }
 
@@ -28,10 +57,15 @@ type StagePhase = 'countdown' | 'flashing' | 'answering' | 'result';
 
 export const TrainingStage: React.FC<TrainingStageProps> = ({
   config,
+  student,
+  studentSessions,
   studentName,
+  studentPoints,
+  studentTrophies,
   onBackToModes,
   onBackToSettings,
   onRecordSession,
+  onOpenCertificate,
   studentId,
 }) => {
   const modeMeta = getModeMeta(config.mode);
@@ -49,6 +83,10 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
   const [isCorrect, setIsCorrect] = useState<boolean | null>(null);
   const [elapsedMs, setElapsedMs] = useState<number>(0);
   const [showBreakdown, setShowBreakdown] = useState<boolean>(false);
+  const [justEarnedTrophy, setJustEarnedTrophy] = useState<boolean>(false);
+  const [awardSnapshot, setAwardSnapshot] = useState<TrophyAwardPayload | null>(null);
+  const [linkCopied, setLinkCopied] = useState<boolean>(false);
+  const [trophyPhotoErr, setTrophyPhotoErr] = useState<boolean>(false);
   const [score, setScore] = useState<{ correct: number; wrong: number }>({
     correct: 0,
     wrong: 0,
@@ -65,6 +103,9 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
     setUserInput('');
     setIsCorrect(null);
     setShowBreakdown(false);
+    setJustEarnedTrophy(false);
+    setAwardSnapshot(null);
+    setLinkCopied(false);
     setFlashIndex(0);
     setIsBlankGap(false);
     setElapsedMs(0);
@@ -160,20 +201,12 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
 
     const durationMs = Math.max(150, Date.now() - answerStartTimeRef.current);
     const right = parsed === problem.correctAnswer;
+    const nextPoints = right ? studentPoints + 1 : Math.max(0, studentPoints - 2);
+    const nextTrophies = Math.floor(nextPoints / POINTS_PER_TROPHY);
+    const earnedTrophy =
+      right && nextTrophies > Math.floor(studentPoints / POINTS_PER_TROPHY);
 
-    setElapsedMs(durationMs);
-    setIsCorrect(right);
-    setPhase('result');
-    setScore((prev) => ({
-      correct: prev.correct + (right ? 1 : 0),
-      wrong: prev.wrong + (right ? 0 : 1),
-    }));
-
-    if (config.soundEnabled) {
-      playResultSound(right);
-    }
-
-    onRecordSession({
+    const newSessionPayload: Omit<SessionRecord, 'id' | 'timestamp'> = {
       studentId,
       mode: config.mode,
       displayMode: config.displayMode,
@@ -186,7 +219,47 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
       userAnswer: parsed,
       isCorrect: right,
       responseTimeMs: durationMs,
-    });
+    };
+
+    if (earnedTrophy) {
+      const updatedStudent: Student = student
+        ? { ...student, points: nextPoints, trophies: nextTrophies }
+        : {
+            id: studentId,
+            teacherId: 'teacher-main',
+            name: studentName,
+            login: 'student',
+            passwordSalt: '',
+            passwordHash: '',
+            group: 'Общая группа',
+            targetSpeedSec: config.speed,
+            points: nextPoints,
+            trophies: nextTrophies,
+            createdAt: new Date().toISOString(),
+          };
+      const syntheticLatest: SessionRecord = {
+        ...newSessionPayload,
+        id: `ses-latest-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+      };
+      setAwardSnapshot(
+        buildAwardPayloadFromHistory(updatedStudent, [syntheticLatest, ...studentSessions])
+      );
+      playTrophyFanfare();
+    } else if (config.soundEnabled) {
+      playResultSound(right);
+    }
+
+    setElapsedMs(durationMs);
+    setIsCorrect(right);
+    setJustEarnedTrophy(earnedTrophy);
+    setPhase('result');
+    setScore((prev) => ({
+      correct: prev.correct + (right ? 1 : 0),
+      wrong: prev.wrong + (right ? 0 : 1),
+    }));
+
+    onRecordSession(newSessionPayload);
   };
 
   const handleKeypadPress = (key: string) => {
@@ -232,8 +305,19 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
             </>
           )}
         </div>
-        <div className="text-stone-500">
-          Ученик: <span className="font-medium text-stone-800">{studentName}</span>
+        <div className="flex items-center gap-3 text-stone-600 tabular-nums">
+          <span>
+            Ученик: <span className="font-medium text-stone-900">{studentName}</span>
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="font-mono text-xs sm:text-sm font-semibold text-stone-800">
+            Баллы: {studentPoints % POINTS_PER_TROPHY}/{POINTS_PER_TROPHY}
+          </span>
+          <span aria-hidden="true">·</span>
+          <span className="inline-flex items-center gap-1 font-mono text-xs sm:text-sm font-bold text-amber-700">
+            <Trophy className="w-3.5 h-3.5 text-amber-600" />
+            {studentTrophies}
+          </span>
         </div>
       </div>
 
@@ -252,7 +336,7 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
             <div className="text-sm font-medium text-stone-500 mb-2">
               Приготовьтесь...
             </div>
-            <div className="font-display text-7xl sm:text-8xl font-bold text-amber-500 tabular-nums">
+            <div className="font-display text-7xl sm:text-8xl font-bold text-red-600 tabular-nums">
               {countdownNum > 0 ? countdownNum : 'Старт'}
             </div>
           </div>
@@ -275,11 +359,11 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
               </div>
             ) : (
               <div
-                className={`font-display font-bold tabular-nums leading-none tracking-tight select-none ${
+                className={`font-display font-bold tabular-nums leading-none tracking-tight select-none text-black ${
                   config.digits >= 4
                     ? 'text-6xl sm:text-8xl'
                     : 'text-7xl sm:text-[116px]'
-                } ${flashIndex % 2 === 0 ? 'text-amber-500' : 'text-stone-900'}`}
+                }`}
               >
                 {formattedCurrentFlash}
               </div>
@@ -295,7 +379,7 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
         {phase === 'answering' && (
           <div className="w-full max-w-md flex flex-col items-center">
             {problem.kind === 'operation' ? (
-              <div className="mb-6 font-display text-5xl sm:text-7xl font-bold text-amber-500 tabular-nums tracking-tight text-center">
+              <div className="mb-6 font-display text-5xl sm:text-7xl font-bold text-black tabular-nums tracking-tight text-center">
                 {problem.expressionLabel}
               </div>
             ) : (
@@ -360,20 +444,111 @@ export const TrainingStage: React.FC<TrainingStageProps> = ({
               {problem.correctAnswer}
             </div>
 
-            <div className="mt-4 flex items-center justify-center gap-2 text-sm sm:text-base font-semibold">
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-sm sm:text-base font-semibold">
               {isCorrect ? (
                 <span className="inline-flex items-center gap-1.5 text-emerald-700">
                   <CheckCircle2 className="w-5 h-5" />
-                  Верно! Время: {(elapsedMs / 1000).toFixed(1)} сек
+                  Верно! +1 балл · Время: {(elapsedMs / 1000).toFixed(1)} сек
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-red-700">
                   <XCircle className="w-5 h-5" />
-                  Ошибка · Ваш ответ: <span className="tabular-nums">{userInput}</span> · Правильно:{' '}
+                  Ошибка (−2 балла) · Ваш ответ: <span className="tabular-nums">{userInput}</span> · Правильно:{' '}
                   <span className="tabular-nums">{problem.correctAnswer}</span>
                 </span>
               )}
             </div>
+
+            {/* Trophy milestone celebration or progress bar */}
+            {justEarnedTrophy && awardSnapshot ? (
+              <div className="mt-6 w-full max-w-2xl rounded-2xl border-2 border-amber-300 bg-gradient-to-br from-amber-50 via-white to-amber-50/70 p-5 sm:p-6 shadow-md text-left">
+                <div className="flex flex-col sm:flex-row items-center gap-6">
+                  {/* Large Trophy Photo */}
+                  <div className="w-44 h-44 sm:w-48 sm:h-48 rounded-2xl overflow-hidden border-2 border-amber-300 bg-white shadow-sm shrink-0 flex items-center justify-center">
+                    {trophyPhotoErr ? (
+                      <Trophy className="w-24 h-24 text-amber-500" />
+                    ) : (
+                      <img
+                        src={TROPHY_PHOTO_PATH}
+                        alt={`Золотой кубок — ${studentName}`}
+                        referrerPolicy="no-referrer"
+                        onError={() => setTrophyPhotoErr(true)}
+                        className="w-full h-full object-cover"
+                      />
+                    )}
+                  </div>
+
+                  {/* Award Info & Copy Link Actions */}
+                  <div className="flex-1 text-center sm:text-left">
+                    <div className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                      Награда вручена · Кубок №{awardSnapshot.trophyNumber}
+                    </div>
+                    <h3 className="mt-1 font-display text-xl sm:text-2xl font-extrabold text-stone-900">
+                      Поздравляем, {studentName}!
+                    </h3>
+                    <p className="mt-1.5 text-sm text-stone-700">
+                      Вы набрали <strong className="tabular-nums">100 баллов</strong> и заработали
+                      новый золотой кубок. Поделитесь ссылкой с родителями и преподавателем!
+                    </p>
+
+                    <div className="mt-4 flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          const url = buildAwardShareUrl(awardSnapshot);
+                          const ok = await copyTextToClipboard(url);
+                          if (ok) {
+                            setLinkCopied(true);
+                            window.setTimeout(() => setLinkCopied(false), 2600);
+                          }
+                        }}
+                        className="inline-flex items-center gap-2 rounded-lg bg-[#F7B940] hover:bg-[#F3AA22] px-4 py-2.5 text-sm font-bold text-stone-900 shadow-xs transition-colors cursor-pointer min-h-[42px]"
+                      >
+                        {linkCopied ? (
+                          <Check className="w-4 h-4 text-emerald-800" />
+                        ) : (
+                          <Copy className="w-4 h-4" />
+                        )}
+                        <span>{linkCopied ? 'Ссылка скопирована!' : 'Скопировать ссылку'}</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => onOpenCertificate(awardSnapshot)}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-3.5 py-2.5 text-xs sm:text-sm font-medium text-stone-800 cursor-pointer min-h-[42px]"
+                      >
+                        <ExternalLink className="w-4 h-4 text-amber-700" />
+                        <span>Открыть сертификат</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => playTrophyFanfare()}
+                        title="Повторить торжественную музыку"
+                        aria-label="Повторить торжественную музыку"
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-stone-300 bg-white hover:bg-stone-50 px-3 py-2.5 text-xs sm:text-sm font-medium text-stone-700 cursor-pointer min-h-[42px]"
+                      >
+                        <Music className="w-4 h-4 text-amber-600" />
+                        <span className="hidden md:inline">Музыка</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="mt-3 w-full max-w-xs">
+                <div className="flex items-center justify-between text-[11px] font-mono text-stone-500 tabular-nums mb-1">
+                  <span>До кубка: {studentPoints % POINTS_PER_TROPHY} / {POINTS_PER_TROPHY}</span>
+                  <span>Кубков: {studentTrophies}</span>
+                </div>
+                <div className="h-1.5 w-full rounded-full bg-stone-200 overflow-hidden">
+                  <div
+                    className="h-full rounded-full bg-amber-500 transition-all duration-300"
+                    style={{ width: `${studentPoints % POINTS_PER_TROPHY}%` }}
+                  />
+                </div>
+              </div>
+            )}
 
             {/* Expandable Step Breakdown for Teacher/Parent Review */}
             <div className="mt-4 w-full max-w-xl">

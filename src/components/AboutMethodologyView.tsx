@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowRight } from 'lucide-react';
+import { ArrowRight, Instagram, MessageCircle, Phone } from 'lucide-react';
 import { BrandLogo } from './BrandLogo';
 
 interface AboutMethodologyViewProps {
@@ -21,6 +21,33 @@ export const AboutMethodologyView: React.FC<AboutMethodologyViewProps> = ({
             Краткое руководство для учеников и преподавателей по этапам освоения соробана, подбору
             темпа и работе с флеш-картами.
           </p>
+          <div className="mt-2.5 flex flex-wrap items-center gap-4 text-xs sm:text-sm text-stone-700">
+            <a
+              href="tel:87476950523"
+              className="inline-flex items-center gap-1.5 font-mono font-medium hover:text-amber-700"
+            >
+              <Phone className="w-3.5 h-3.5 text-amber-600" />
+              <span>87476950523</span>
+            </a>
+            <a
+              href="https://wa.me/77476950523"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 font-mono font-medium hover:text-emerald-700"
+            >
+              <MessageCircle className="w-3.5 h-3.5 text-emerald-600" />
+              <span>WhatsApp: 87476950523</span>
+            </a>
+            <a
+              href="https://instagram.com/burkit_oku_ortalygy"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 hover:text-amber-700"
+            >
+              <Instagram className="w-3.5 h-3.5 text-amber-600" />
+              <span>Instagram: @burkit_oku_ortalygy</span>
+            </a>
+          </div>
         </div>
       </div>
 

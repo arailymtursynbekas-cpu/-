@@ -9,13 +9,15 @@ import {
   RotateCcw,
   Search,
   Trash2,
+  Trophy,
   Upload,
   UserCheck,
   XCircle,
 } from 'lucide-react';
-import { SessionRecord, Student, TrainerDatabase, TrainingMode } from '../types/trainer';
+import { POINTS_PER_TROPHY, SessionRecord, Student, TrainerDatabase, TrainingMode } from '../types/trainer';
 import { TRAINING_MODES, getModeMeta } from '../utils/mathEngine';
 import { validateImportedDatabase } from '../data/database';
+import { TrophyAwardPayload, buildAwardPayloadFromHistory } from '../utils/awardShare';
 
 interface AnalyticsDashboardProps {
   db: TrainerDatabase;
@@ -29,6 +31,7 @@ interface AnalyticsDashboardProps {
   onRemoveStudent: (studentId: string) => void;
   onImportDatabase: (nextDb: TrainerDatabase) => void;
   onResetDatabase: () => void;
+  onOpenCertificate: (award: TrophyAwardPayload) => void;
 }
 
 export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
@@ -38,6 +41,7 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
   onRemoveStudent,
   onImportDatabase,
   onResetDatabase,
+  onOpenCertificate,
 }) => {
   const [selectedStudentId, setSelectedStudentId] = useState<string>('all');
   const [selectedMode, setSelectedMode] = useState<TrainingMode | 'all'>('all');
@@ -419,26 +423,48 @@ export const AnalyticsDashboard: React.FC<AnalyticsDashboardProps> = ({
                     <span aria-hidden="true">·</span>
                     <span>Точность: {stuAcc !== null ? `${stuAcc}%` : '—'}</span>
                   </div>
+                  <div className="mt-1.5 flex items-center justify-between text-xs font-mono tabular-nums">
+                    <span className="text-stone-700">
+                      Баллы: {stu.points} ({stu.points % POINTS_PER_TROPHY}/{POINTS_PER_TROPHY})
+                    </span>
+                    <span className="inline-flex items-center gap-1 font-bold text-amber-700">
+                      <Trophy className="w-3.5 h-3.5 text-amber-600" />
+                      {stu.trophies}
+                    </span>
+                  </div>
                 </div>
 
-                <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between text-xs">
+                <div className="mt-3 pt-2.5 border-t border-stone-100 flex items-center justify-between gap-2 text-xs">
                   <span className="text-stone-500 tabular-nums">
                     Цель: {stu.targetSpeedSec.toFixed(1)} с
                   </span>
-                  {isActive ? (
-                    <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                      <UserCheck className="w-3.5 h-3.5" />
-                      Тренируется
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      onClick={() => onSelectActiveStudent(stu.id)}
-                      className="font-medium text-amber-700 hover:text-amber-900 underline underline-offset-2 cursor-pointer"
-                    >
-                      Выбрать
-                    </button>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {stu.trophies > 0 && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onOpenCertificate(buildAwardPayloadFromHistory(stu, stuSessions))
+                        }
+                        className="font-medium text-amber-700 hover:text-amber-900 underline underline-offset-2 cursor-pointer"
+                      >
+                        Кубок
+                      </button>
+                    )}
+                    {isActive ? (
+                      <span className="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                        <UserCheck className="w-3.5 h-3.5" />
+                        Тренируется
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => onSelectActiveStudent(stu.id)}
+                        className="font-medium text-amber-700 hover:text-amber-900 underline underline-offset-2 cursor-pointer"
+                      >
+                        Выбрать
+                      </button>
+                    )}
+                  </div>
                 </div>
               </div>
             );

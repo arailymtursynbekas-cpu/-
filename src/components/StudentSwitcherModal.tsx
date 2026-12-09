@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { Check, Plus, X } from 'lucide-react';
-import { Student } from '../types/trainer';
+import { Check, Plus, Trophy, X } from 'lucide-react';
+import { POINTS_PER_TROPHY, Student } from '../types/trainer';
 
 interface StudentSwitcherModalProps {
   students: Student[];
@@ -77,6 +77,14 @@ export const StudentSwitcherModal: React.FC<StudentSwitcherModalProps> = ({
                 <div>
                   <div className="text-sm font-semibold text-stone-900">{stu.name}</div>
                   <div className="text-xs text-stone-500">{stu.group}</div>
+                  <div className="mt-0.5 flex items-center gap-2 text-[11px] font-mono text-stone-600 tabular-nums">
+                    <span>Баллы: {stu.points} ({stu.points % POINTS_PER_TROPHY}/{POINTS_PER_TROPHY})</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 font-semibold text-amber-700">
+                      <Trophy className="w-3 h-3 text-amber-600" />
+                      {stu.trophies}
+                    </span>
+                  </div>
                 </div>
                 {active && <Check className="w-4 h-4 text-amber-600 shrink-0" />}
               </button>
