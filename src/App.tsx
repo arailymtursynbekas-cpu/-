@@ -10,7 +10,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  DEFAULT_TEACHER_ID,
   addAssignmentRecord,
   addSessionRecord,
   addStudentRecord,
@@ -18,14 +17,12 @@ import {
   applyWorksheetScore,
   authenticateStudent,
   authenticateTeacher,
-  claimStarterTeacherPassword,
   deleteAssignmentRecord,
   loadAuthSession,
   loadDatabase,
   mergeHomeworkSubmissionPayload,
   mergeStudentPortalPayload,
   recordHomeworkAttempt,
-  registerTeacherAccount,
   removeStudentRecord,
   resetDatabaseToSeed,
   saveAuthSession,
@@ -285,41 +282,12 @@ export default function App() {
   );
 
   // === AUTH HANDLERS ===
-  const starterTeacher = db.teachers.find((t) => t.id === DEFAULT_TEACHER_ID);
-  const starterTeacherUnclaimed = Boolean(starterTeacher && !starterTeacher.passwordHash);
-
   const handleTeacherLogin = async (login: string, password: string) => {
     const teacher = await authenticateTeacher(db, login, password);
     if (!teacher) {
       throw new Error('Неверный логин или пароль преподавателя.');
     }
     setAuthSession({ role: 'teacher', teacherId: teacher.id });
-    setTeacherTab('students');
-    setDetailStudentId(null);
-    setPublicView(null);
-  };
-
-  const handleTeacherClaimStarter = async (
-    name: string,
-    login: string,
-    password: string
-  ) => {
-    const res = await claimStarterTeacherPassword(db, { name, login, password });
-    setDb(res.db);
-    setAuthSession({ role: 'teacher', teacherId: res.teacher.id });
-    setTeacherTab('students');
-    setDetailStudentId(null);
-    setPublicView(null);
-  };
-
-  const handleTeacherRegister = async (
-    name: string,
-    login: string,
-    password: string
-  ) => {
-    const res = await registerTeacherAccount(db, { name, login, password });
-    setDb(res.db);
-    setAuthSession({ role: 'teacher', teacherId: res.teacher.id });
     setTeacherTab('students');
     setDetailStudentId(null);
     setPublicView(null);
@@ -508,12 +476,8 @@ export default function App() {
   if (!authSession || (authSession.role === 'teacher' && !currentTeacher) || (authSession.role === 'student' && !currentStudent) || portalInviteForAuth) {
     return (
       <AuthPortalView
-        starterTeacherUnclaimed={starterTeacherUnclaimed}
-        starterTeacher={starterTeacher}
         portalInvite={portalInviteForAuth}
         onTeacherLogin={handleTeacherLogin}
-        onTeacherClaimStarter={handleTeacherClaimStarter}
-        onTeacherRegister={handleTeacherRegister}
         onStudentLogin={handleStudentLogin}
       />
     );

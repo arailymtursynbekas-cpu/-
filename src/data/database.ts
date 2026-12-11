@@ -32,6 +32,10 @@ function daysFromNowDate(days: number): string {
 }
 
 export const DEFAULT_TEACHER_ID = 'teacher-main';
+const OWNER_TEACHER_LOGIN = 'arailym987987';
+const OWNER_TEACHER_SALT = 'f021b585f7c475d3';
+const OWNER_TEACHER_HASH =
+  '2b7a3198250d94a9521d92a7d0dac97b971768886c9bdf486745070cac889d8a';
 
 export const INITIAL_SEED_DATABASE: TrainerDatabase = {
   version: 2,
@@ -41,9 +45,9 @@ export const INITIAL_SEED_DATABASE: TrainerDatabase = {
     {
       id: DEFAULT_TEACHER_ID,
       name: 'Арайлым Асылханқызы',
-      login: 'arailym',
-      passwordSalt: '',
-      passwordHash: '', // Starter teacher sets their password on first login
+      login: OWNER_TEACHER_LOGIN,
+      passwordSalt: OWNER_TEACHER_SALT,
+      passwordHash: OWNER_TEACHER_HASH,
       createdAt: daysAgoIso(65, 9),
     },
   ],
@@ -530,14 +534,20 @@ function normalizeDatabase(raw: Partial<TrainerDatabase>): TrainerDatabase {
   const rawStudents = Array.isArray(raw.students) ? raw.students : [];
   const teachers: Teacher[] =
     Array.isArray(raw.teachers) && raw.teachers.length > 0
-      ? raw.teachers.map((t, idx) => ({
-          id: t.id || `teacher-${idx + 1}`,
-          name: t.name || 'Преподаватель',
-          login: normalizeLogin(t.login || `teacher${idx + 1}`),
-          passwordSalt: t.passwordSalt || '',
-          passwordHash: t.passwordHash || '',
-          createdAt: t.createdAt || new Date().toISOString(),
-        }))
+      ? raw.teachers.map((t, idx) => {
+          const isLegacyOwner =
+            t.id === DEFAULT_TEACHER_ID && (!t.passwordHash || t.login === 'arailym');
+          return {
+            id: t.id || `teacher-${idx + 1}`,
+            name: t.name || 'Преподаватель',
+            login: isLegacyOwner
+              ? OWNER_TEACHER_LOGIN
+              : normalizeLogin(t.login || `teacher${idx + 1}`),
+            passwordSalt: isLegacyOwner ? OWNER_TEACHER_SALT : t.passwordSalt || '',
+            passwordHash: isLegacyOwner ? OWNER_TEACHER_HASH : t.passwordHash || '',
+            createdAt: t.createdAt || new Date().toISOString(),
+          };
+        })
       : structuredClone(INITIAL_SEED_DATABASE.teachers);
 
   const students = normalizeStudents(rawStudents, sessions);

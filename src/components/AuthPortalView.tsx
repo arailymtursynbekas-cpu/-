@@ -7,52 +7,32 @@ import {
   MessageCircle,
   Phone,
   ShieldCheck,
-  UserCheck,
-  UserPlus,
 } from 'lucide-react';
-import { Teacher } from '../types/trainer';
 import { StudentPortalPayload } from '../utils/portalShare';
 import { BrandLogo } from './BrandLogo';
 
 interface AuthPortalViewProps {
-  starterTeacherUnclaimed: boolean;
-  starterTeacher?: Teacher;
   portalInvite: StudentPortalPayload | null;
   onTeacherLogin: (login: string, password: string) => Promise<void>;
-  onTeacherClaimStarter: (name: string, login: string, password: string) => Promise<void>;
-  onTeacherRegister: (name: string, login: string, password: string) => Promise<void>;
   onStudentLogin: (login: string, password: string) => Promise<void>;
 }
 
 export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
-  starterTeacherUnclaimed,
-  starterTeacher,
   portalInvite,
   onTeacherLogin,
-  onTeacherClaimStarter,
-  onTeacherRegister,
   onStudentLogin,
 }) => {
   const [roleTab, setRoleTab] = useState<'student' | 'teacher'>(
-    portalInvite ? 'student' : 'teacher'
-  );
-  const [teacherMode, setTeacherMode] = useState<'claim' | 'login' | 'register'>(
-    starterTeacherUnclaimed ? 'claim' : 'login'
+    portalInvite ? 'student' : 'student'
   );
 
   // Student form
   const [stuLogin, setStuLogin] = useState(portalInvite?.student.login ?? '');
   const [stuPassword, setStuPassword] = useState('');
 
-  // Teacher form
-  const [tName, setTName] = useState(
-    starterTeacherUnclaimed ? starterTeacher?.name ?? 'Арайлым Асылханқызы' : ''
-  );
-  const [tLogin, setTLogin] = useState(
-    starterTeacherUnclaimed ? starterTeacher?.login ?? 'arailym' : ''
-  );
+  // Teacher form (never pre-filled or shown in UI)
+  const [tLogin, setTLogin] = useState('');
   const [tPassword, setTPassword] = useState('');
-  const [tPasswordConfirm, setTPasswordConfirm] = useState('');
 
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -75,30 +55,9 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
     setError(null);
     setBusy(true);
     try {
-      if (teacherMode === 'claim') {
-        if (tPassword.length < 4) {
-          throw new Error('Пароль должен содержать минимум 4 символа.');
-        }
-        if (tPassword !== tPasswordConfirm) {
-          throw new Error('Пароли не совпадают.');
-        }
-        await onTeacherClaimStarter(tName, tLogin, tPassword);
-      } else if (teacherMode === 'register') {
-        if (!tName.trim()) {
-          throw new Error('Введите имя и фамилию преподавателя.');
-        }
-        if (tPassword.length < 4) {
-          throw new Error('Пароль должен содержать минимум 4 символа.');
-        }
-        if (tPassword !== tPasswordConfirm) {
-          throw new Error('Пароли не совпадают.');
-        }
-        await onTeacherRegister(tName, tLogin, tPassword);
-      } else {
-        await onTeacherLogin(tLogin, tPassword);
-      }
+      await onTeacherLogin(tLogin, tPassword);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Ошибка входа.');
+      setError(err instanceof Error ? err.message : 'Неверный логин или пароль преподавателя.');
     } finally {
       setBusy(false);
     }
@@ -130,8 +89,8 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                 <li className="flex items-start gap-2">
                   <ShieldCheck className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                   <span>
-                    У каждого преподавателя — свой список учеников, назначение индивидуальных
-                    заданий и подробный разбор ошибок.
+                    Преподаватель управляет списком учеников, назначает индивидуальные задания и
+                    просматривает разбор ошибок.
                   </span>
                 </li>
                 <li className="flex items-start gap-2">
@@ -204,7 +163,7 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                       : 'text-stone-600 hover:text-stone-900'
                   }`}
                 >
-                  Кабинет преподавателя
+                  Вход преподавателя
                 </button>
               </div>
 
@@ -244,9 +203,10 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                     <input
                       type="text"
                       required
+                      autoComplete="username"
                       value={stuLogin}
                       onChange={(e) => setStuLogin(e.target.value)}
-                      placeholder="Например: amir2026"
+                      placeholder="Введите логин"
                       className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 min-h-[44px]"
                     />
                   </div>
@@ -258,6 +218,7 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                     <input
                       type="password"
                       required
+                      autoComplete="current-password"
                       value={stuPassword}
                       onChange={(e) => setStuPassword(e.target.value)}
                       placeholder="Введите пароль"
@@ -276,71 +237,14 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                 </form>
               ) : (
                 <form onSubmit={handleTeacherSubmit} className="space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
                     <h2 className="font-display text-lg font-bold text-stone-900">
-                      {teacherMode === 'claim'
-                        ? 'Настройка кабинета преподавателя'
-                        : teacherMode === 'register'
-                          ? 'Регистрация преподавателя'
-                          : 'Вход для преподавателя'}
+                      Вход для преподавателя
                     </h2>
-
-                    <div className="flex items-center gap-2 text-xs">
-                      {teacherMode !== 'login' && !starterTeacherUnclaimed && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTeacherMode('login');
-                            setError(null);
-                          }}
-                          className="inline-flex items-center gap-1 font-medium text-amber-800 hover:underline cursor-pointer"
-                        >
-                          <UserCheck className="w-3.5 h-3.5" />
-                          Уже есть аккаунт
-                        </button>
-                      )}
-                      {teacherMode !== 'register' && (
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setTeacherMode('register');
-                            setTName('');
-                            setTLogin('');
-                            setTPassword('');
-                            setTPasswordConfirm('');
-                            setError(null);
-                          }}
-                          className="inline-flex items-center gap-1 font-medium text-amber-800 hover:underline cursor-pointer"
-                        >
-                          <UserPlus className="w-3.5 h-3.5" />
-                          Новый преподаватель
-                        </button>
-                      )}
-                    </div>
+                    <p className="mt-0.5 text-xs text-stone-500">
+                      Закрытый доступ только для преподавателя центра.
+                    </p>
                   </div>
-
-                  {teacherMode === 'claim' && (
-                    <div className="rounded-lg border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs text-stone-700">
-                      Первый запуск: задайте ваш пароль для защиты кабинета преподавателя и списка
-                      учеников.
-                    </div>
-                  )}
-
-                  {(teacherMode === 'claim' || teacherMode === 'register') && (
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                        Имя и фамилия преподавателя
-                      </label>
-                      <input
-                        type="text"
-                        required
-                        value={tName}
-                        onChange={(e) => setTName(e.target.value)}
-                        placeholder="Например: Арайлым Асылханқызы"
-                        className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 min-h-[44px]"
-                      />
-                    </div>
-                  )}
 
                   <div>
                     <label className="block text-xs font-semibold text-stone-700 mb-1.5">
@@ -349,9 +253,10 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                     <input
                       type="text"
                       required
+                      autoComplete="username"
                       value={tLogin}
                       onChange={(e) => setTLogin(e.target.value)}
-                      placeholder="Логин преподавателя"
+                      placeholder="Введите логин"
                       className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 min-h-[44px]"
                     />
                   </div>
@@ -363,28 +268,13 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                     <input
                       type="password"
                       required
+                      autoComplete="current-password"
                       value={tPassword}
                       onChange={(e) => setTPassword(e.target.value)}
-                      placeholder="Минимум 4 символа"
+                      placeholder="Введите пароль"
                       className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 min-h-[44px]"
                     />
                   </div>
-
-                  {(teacherMode === 'claim' || teacherMode === 'register') && (
-                    <div>
-                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                        Повторите пароль
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        value={tPasswordConfirm}
-                        onChange={(e) => setTPasswordConfirm(e.target.value)}
-                        placeholder="Повторите пароль"
-                        className="w-full rounded-lg border border-stone-300 px-3.5 py-2.5 text-sm text-stone-900 outline-none focus:border-amber-500 min-h-[44px]"
-                      />
-                    </div>
-                  )}
 
                   <button
                     type="submit"
@@ -392,29 +282,8 @@ export const AuthPortalView: React.FC<AuthPortalViewProps> = ({
                     className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-stone-900 hover:bg-stone-800 py-3 font-display text-sm font-bold text-white cursor-pointer disabled:opacity-60 min-h-[46px]"
                   >
                     <KeyRound className="w-4 h-4 text-amber-400" />
-                    <span>
-                      {teacherMode === 'claim'
-                        ? 'Создать пароль и войти'
-                        : teacherMode === 'register'
-                          ? 'Зарегистрироваться и войти'
-                          : 'Войти в кабинет преподавателя'}
-                    </span>
+                    <span>Войти в кабинет преподавателя</span>
                   </button>
-
-                  {starterTeacherUnclaimed && teacherMode === 'register' && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTeacherMode('claim');
-                        setTName(starterTeacher?.name ?? 'Арайлым Асылханқызы');
-                        setTLogin(starterTeacher?.login ?? 'arailym');
-                        setError(null);
-                      }}
-                      className="w-full text-center text-xs text-stone-500 hover:text-stone-800 underline cursor-pointer"
-                    >
-                      Вернуться к настройке основного кабинета
-                    </button>
-                  )}
                 </form>
               )}
             </div>
